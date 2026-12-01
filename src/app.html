@@ -172,6 +172,15 @@ textarea{min-height:84px;resize:vertical}
 .wish .actions{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap}
 .wish a.ext{display:inline-block;margin-top:6px;font-weight:600;word-break:break-all;font-size:15px}
 .empty{text-align:center;padding:30px 20px}
+details.fam-list{padding:0}
+details.fam-list summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px;cursor:pointer;list-style:none;min-height:48px}
+details.fam-list summary::-webkit-details-marker{display:none}
+details.fam-list summary h3{flex:1}
+details.fam-list summary .pill{white-space:nowrap}
+details.fam-list summary::after{content:"";width:10px;height:10px;border-right:2px solid var(--pine);border-bottom:2px solid var(--pine);transform:rotate(45deg);transition:transform .2s}
+details.fam-list[open] summary::after{transform:rotate(-135deg)}
+details.fam-list .stack{padding:0 14px 16px}
+details.fam-list .wish{border:none;background:var(--cream);padding:14px}
 .empty svg{width:70px;height:70px;color:var(--gold)}
 .photo-pick{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .photo-pick img{width:80px;height:80px;object-fit:cover;border-radius:12px}
@@ -443,7 +452,7 @@ async function renderHome() {
   else if (!d.draw.participating) secret = `<span class="pill red">No participas</span><p>Este año no estás en el sorteo. Si es un error, avísale a quien administra la app.</p>`;
   else if (!d.draw.revealed) secret = `<span class="pill red">¡Ya se hizo el sorteo!</span><p>Tu regalo misterioso te está esperando. Ábrelo cuando estés a solas.</p>
       <span class="btn red">Descubrir mi amigo secreto</span>`;
-  else secret = `<span class="pill">Ya lo descubriste</span><p>Vuelve cuando quieras para ver su lista de deseos.</p>`;
+  else secret = `<span class="pill">Ya lo descubriste</span><p>Vuelve cuando quieras para ver su lista y las de toda la familia.</p>`;
 
   frame("inicio", `
     <section class="hello">
@@ -477,7 +486,7 @@ async function renderList() {
   const view = frame("lista", `
     <section class="hello">
       <h1>Mi lista de deseos</h1>
-      <p>Solo tú puedes cambiarla. Quien te reciba en el sorteo podrá verla, pero nadie más.</p>
+      <p>Solo tú puedes cambiarla, cuando quieras, incluso después del sorteo. Quien te tenga en el sorteo la verá y, después del sorteo, toda la familia también.</p>
     </section>
     <div class="row" style="justify-content:space-between;margin:18px 0 12px">
       <span class="pill ${full?"":"gold"}">${d.wishes.length} de ${d.max} deseos</span>
@@ -612,7 +621,9 @@ async function renderSecret() {
   }
   if (!s.participating) {
     frame("amigo", `<div class="card reveal-stage"><h1>No estás en este sorteo</h1>
-      <p class="muted" style="margin-top:10px">Si crees que es un error, avísale a quien administra la app.</p></div>`);
+      <p class="muted" style="margin-top:10px">Si crees que es un error, avísale a quien administra la app.</p></div>
+      <div id="family"></div>`);
+    renderFamily();
     return;
   }
   if (s.revealed) return showReveal(await api("/secret/reveal", { method: "POST", body: {} }), false);
@@ -659,7 +670,33 @@ function showReveal(data, fresh) {
         ${data.wishes.length ? data.wishes.map(wishCard(false)).join("")
           : `<div class="card empty"><p class="muted">${esc(r.name)} todavía no ha agregado deseos. Vuelve a mirar en unos días.</p></div>`}
       </div>
-    </section>`);
+    </section>
+    <div id="family"></div>`);
+  renderFamily(r.id);
+}
+
+// Listas de toda la familia (después del sorteo). Se omite al amigo secreto porque ya aparece arriba.
+async function renderFamily(skipId) {
+  const box = document.getElementById("family");
+  let d;
+  try { d = await api("/family-wishes"); } catch { return; }
+  const others = d.members.filter((m) => m.id !== skipId);
+  if (!others.length || !document.body.contains(box)) return;
+  box.innerHTML = `
+    <section style="margin-top:30px">
+      <h2>${skipId ? "Deseos del resto de la familia" : "Deseos de la familia"}</h2>
+      <p class="muted" style="margin-top:6px">Por si quieres darle algo más a alguien. Toca un nombre para ver su lista.</p>
+      <div class="stack" style="margin-top:14px">
+        ${others.map((m) => `
+          <details class="card fam-list">
+            <summary><h3>${esc(m.name)}</h3><span class="pill ${m.wishes.length ? "" : "gold"}">${m.wishes.length ? m.wishes.length + (m.wishes.length === 1 ? " deseo" : " deseos") : "Aún sin deseos"}</span></summary>
+            <div class="stack">
+              ${m.wishes.length ? m.wishes.map(wishCard(false)).join("")
+                : `<p class="muted">${esc(m.name)} todavía no ha agregado deseos. Vuelve a mirar en unos días.</p>`}
+            </div>
+          </details>`).join("")}
+      </div>
+    </section>`;
 }
 
 // ---------- perfil ----------

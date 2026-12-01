@@ -82,7 +82,8 @@ Todas las respuestas son JSON. Las rutas marcadas con 🔒 exigen sesión.
 | `GET/POST /api/wishes` 🔒 | Integrante | Ver o agregar deseos **propios** |
 | `PUT/DELETE /api/wishes/:id` 🔒 | Integrante | Editar o borrar un deseo **propio** |
 | `GET /api/secret` 🔒 | Integrante | Estado del sorteo para mí |
-| `POST /api/secret/reveal` 🔒 | Integrante | Mi amigo secreto y **solo su** lista |
+| `POST /api/secret/reveal` 🔒 | Integrante | Mi amigo secreto y su lista |
+| `GET /api/family-wishes` 🔒 | Integrante | Listas de todos los participantes (solo después del sorteo y, si participo, después de abrir mi regalo) |
 | `GET /api/admin/state` 🔒 | Admin | Estado general (sin asignaciones) |
 | `POST /api/admin/members` 🔒 | Admin | Agregar integrante |
 | `PUT /api/admin/members/:id` 🔒 | Admin | Cambiar nombre o participación |
@@ -97,7 +98,8 @@ Todas las respuestas son JSON. Las rutas marcadas con 🔒 exigen sesión.
 |---|---|
 | Solo integrantes registrados | No existe ruta de registro. Solo la administración agrega personas. |
 | Cada uno edita solo su lista | Las rutas de deseos no reciben el dueño como parámetro: siempre usan el de la sesión. |
-| La lista se ve solo por su dueño y por quien lo tiene en el sorteo | No hay ruta para ver listas ajenas. La única forma es `secret/reveal`, que busca `assign:<yo>` en el servidor. |
+| Antes del sorteo, cada lista la ve solo su dueño. Después, la ve toda la familia | Antes del sorteo no hay ruta para ver listas ajenas. Después, `family-wishes` devuelve las listas de los participantes a quien ya abrió su regalo, sin decir quién le regala a quién. |
+| Se puede agregar, editar y borrar deseos también después del sorteo | Las rutas de deseos no dependen del estado del sorteo. |
 | Nadie se asigna a sí mismo; cada uno da y recibe exactamente un regalo | Se mezcla la lista con un generador aleatorio criptográfico (Fisher–Yates) y se repite hasta que nadie quede consigo mismo. Así cada combinación válida tiene la misma probabilidad. Las pruebas automáticas lo verifican. |
 | Todas las asignaciones se generan a la vez | Se calculan en memoria y se guardan juntas dentro de la misma solicitud. |
 | No se sortea dos veces por accidente | Si `draw.done` es verdadero la ruta responde 409. El Durable Object procesa una solicitud a la vez, así que dos clics simultáneos no generan dos sorteos. Reiniciar exige escribir `REINICIAR`. |
