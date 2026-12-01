@@ -187,6 +187,7 @@ export class Casa extends DurableObject {
     if (wm && method === "DELETE") return this.deleteWish(s, wm[1]);
     if (path === "/secret" && method === "GET") return this.secretStatus(s);
     if (path === "/secret/reveal" && method === "POST") return this.reveal(s);
+    if (path === "/family-wishes" && method === "GET") return this.familyWishes(s);
 
     return fail(404, "No encontrado.");
   }
@@ -285,6 +286,24 @@ export class Casa extends DurableObject {
     const receiver = (await this.members()).find((m) => m.id === rid);
     await this.storage.put("revealed:" + s.uid, true);
     return json({ receiver: { id: rid, name: receiver ? receiver.name : "?" }, wishes: await this.wishes(rid) });
+  }
+
+  // Después del sorteo, cada uno puede ver las listas de todos los participantes.
+  // Quien participa debe haber abierto antes su propio regalo. No revela quién le regala a quién.
+  async familyWishes(s) {
+    const draw = await this.storage.get("draw");
+    if (!draw.done) return fail(400, "Las listas de todos se podrán ver después del sorteo.");
+    const participants = draw.participants || [];
+    if (participants.includes(s.uid) && !(await this.storage.get("revealed:" + s.uid)))
+      return fail(400, "Primero descubre a tu amigo secreto.");
+    const members = await this.members();
+    const out = [];
+    for (const id of participants) {
+      if (id === s.uid) continue;
+      const m = members.find((x) => x.id === id);
+      if (m) out.push({ id, name: m.name, wishes: await this.wishes(id) });
+    }
+    return json({ members: out });
   }
 
   // ---------- administración (no puede ver asignaciones) ----------

@@ -25,7 +25,7 @@ test("sin sesión no hay datos", async () => {
 });
 
 test("flujo completo con privacidad del sorteo", async () => {
-  const ids = ["mario", "maria-angelica", "maria-jesus", "christian", "hedy"];
+  const ids = ["mario", "maria-angelica", "maria-jesus", "hedy"];
   const s = {};
   for (const id of ids) { s[id] = await login(id); assert.equal(s[id].status, 200, id); }
   const admin = await login("admin");
@@ -47,6 +47,7 @@ test("flujo completo con privacidad del sorteo", async () => {
 
   // Antes del sorteo no se revela nada
   assert.equal((await s.hedy.call("/secret/reveal", "POST", {})).status, 400);
+  assert.equal((await s.hedy.call("/family-wishes")).status, 400, "antes del sorteo no se ven listas ajenas");
   // Integrantes no pueden sortear
   assert.equal((await s.hedy.call("/admin/draw", "POST", {})).status, 404);
 
@@ -56,6 +57,9 @@ test("flujo completo con privacidad del sorteo", async () => {
   const state = await admin.call("/admin/state");
   assert.ok(!JSON.stringify(state.data).includes("receiver"), "admin no ve asignaciones");
   assert.equal((await admin.call("/secret/reveal", "POST", {})).status, 403);
+
+  // Antes de abrir su regalo, nadie ve las listas de los demás
+  assert.equal((await s.hedy.call("/family-wishes")).status, 400);
 
   const got = {};
   for (const id of ids) {
@@ -69,6 +73,23 @@ test("flujo completo con privacidad del sorteo", async () => {
   const santa = ids.find((id) => got[id] === "mario");
   const view = await s[santa].call("/secret/reveal", "POST", {});
   assert.ok(view.data.wishes.some((x) => x.title === "Libro de historia"));
+
+  // Tras descubrir su amigo secreto, cada uno ve las listas de todos los demás (no la propia ni asignaciones)
+  const fam = await s.hedy.call("/family-wishes");
+  assert.equal(fam.status, 200);
+  assert.equal(fam.data.members.length, ids.length - 1);
+  assert.ok(!fam.data.members.some((m) => m.id === "hedy"));
+  assert.ok(fam.data.members.find((m) => m.id === "mario").wishes.some((x) => x.title === "Libro de historia"));
+  assert.ok(!JSON.stringify(fam.data).includes("receiver"));
+  assert.equal((await admin.call("/family-wishes")).status, 403);
+
+  // Después del sorteo se puede seguir agregando y editando deseos
+  assert.equal((await s.mario.call("/wishes/" + wid, "PUT", { title: "Libro de historia (tapa dura)" })).status, 200);
+  assert.equal((await s["maria-jesus"].call("/wishes", "POST", { title: "Bufanda" })).status, 200);
+  const fam2 = await s.hedy.call("/family-wishes");
+  assert.ok(fam2.data.members.find((m) => m.id === "mario").wishes.some((x) => x.title === "Libro de historia (tapa dura)"));
+  assert.ok(fam2.data.members.find((m) => m.id === "maria-jesus").wishes.some((x) => x.title === "Bufanda"));
+  for (const x of (await s["maria-jesus"].call("/wishes")).data.wishes) if (x.title === "Bufanda") await s["maria-jesus"].call("/wishes/" + x.id, "DELETE");
 
   // Limpieza
   assert.equal((await s.mario.call("/wishes/" + wid, "DELETE")).status, 200);

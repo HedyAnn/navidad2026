@@ -52,6 +52,11 @@
       db.revealed[u.id] = true; const r = db.assign[u.id];
       return res({ receiver: { id: r, name: name(r) }, wishes: db.wishes[r] || [] });
     }
+    if (path === "/family-wishes") {
+      if (!db.draw.done) return err(400, "Las listas de todos se podrán ver después del sorteo.");
+      if (db.assign[u.id] && !db.revealed[u.id]) return err(400, "Primero descubre a tu amigo secreto.");
+      return res({ members: Object.keys(db.assign).filter((id) => id !== u.id).map((id) => ({ id, name: name(id), wishes: db.wishes[id] || [] })) });
+    }
     if (path === "/admin/state") return res({ members: db.members.map((m) => ({ ...m, wishes: (db.wishes[m.id] || []).length, revealed: !!db.revealed[m.id] })),
       draw: { done: db.draw.done, at: db.draw.at, count: Object.keys(db.assign).length } });
     if (path === "/admin/draw") {
